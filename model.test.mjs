@@ -1,0 +1,7 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {seed,available,nextWeekday,saveBooking,setStatus,summary,syncCase} from './model.js';
+test('seed and provider availability',()=>{let s=seed();assert.equal(s.appointments.length,5);assert.ok(!available(s,'D1',nextWeekday()).includes('09:00'))});
+test('booking rejects provider conflicts',()=>{let s=seed();assert.throws(()=>saveBooking(s,{patient:'P-1002',provider:'D1',date:nextWeekday(),time:'09:00',type:'Routine visit'}),/not available/)});
+test('booking and reschedule',()=>{let s=seed();let a=saveBooking(s,{patient:'P-1004',provider:'D3',date:nextWeekday(),time:'14:00',type:'Follow-up'});assert.equal(s.appointments.length,6);saveBooking(s,{patient:a.patient,provider:a.provider,date:a.date,time:'15:00',type:a.type},a.id);assert.equal(a.time,'15:00');assert.equal(s.appointments.length,6)});
+test('cancel frees slot',()=>{let s=seed();setStatus(s,'A-201','Cancelled');assert.ok(available(s,'D1',nextWeekday()).includes('09:00'));assert.throws(()=>setStatus(s,'A-201','Completed'))});
+test('summary and case idempotency',()=>{let s=seed();assert.match(summary(s,'P-1002').text,/1 scheduled/);assert.equal(syncCase(s,'P-1001').id,syncCase(s,'P-1001').id);assert.equal(s.cases.length,1)});
+test('invalid dates and patients rejected',()=>{let s=seed();assert.deepEqual(available(s,'D1','bad-date'),[]);assert.throws(()=>saveBooking(s,{patient:'real-person',provider:'D1',date:nextWeekday(),time:'14:00'}))});
